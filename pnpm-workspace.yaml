@@ -1,0 +1,9 @@
+# Supply-chain hardening (pnpm 11+ reads these here). This package has no runtime dependencies;
+# the dev dependencies are the TypeScript compiler and Node's type definitions, nothing else.
+ignoreScripts: true
+saveExact: true
+# Nothing younger than 7 days (minutes), transitive deps included.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+trustPolicy: no-downgrade
+blockExoticSubdeps: true

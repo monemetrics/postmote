@@ -1,0 +1,42 @@
+[
+  {
+    "seed": "AAECAwQFBgcICQoLDA0ODw",
+    "pubkey": "JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs",
+    "difficulty": 8,
+    "counter": "448",
+    "digest": "0033dd71600006efefd46fa5c8cf368af27a5edd8809538ff56388dbe1fd61ad",
+    "leading_zero_bits": 10
+  },
+  {
+    "seed": "AAECAwQFBgcICQoLDA0ODw",
+    "pubkey": "JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs",
+    "difficulty": 16,
+    "counter": "7942",
+    "digest": "00008e90363e62af16a775d615e7e7d75cdae641855fd208db85a19925204055",
+    "leading_zero_bits": 16
+  },
+  {
+    "seed": "_____________________w",
+    "pubkey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+    "difficulty": 20,
+    "counter": "260350",
+    "digest": "0000006fe1427e5ff406a0af9a62e44fab28ecce91a84c97ef3cb283081239c5",
+    "leading_zero_bits": 25
+  },
+  {
+    "seed": "H5FXN8b0e-c09nOTFLkeHw",
+    "pubkey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+    "difficulty": 20,
+    "counter": "412014",
+    "digest": "00000356aa2eec4403bf0aca029b3fc6479884dd47312621296e17be1d77b3e2",
+    "leading_zero_bits": 22
+  },
+  {
+    "seed": "AAECAwQFBgcICQoLDA0ODw",
+    "pubkey": "JrQLj5P_89iXES9-vFgrIy29clF9CC_oPPsw3c5D0bs",
+    "difficulty": 12,
+    "counter": "9223372036854776519",
+    "digest": "0004ebb47d0883a063c250377c45d9b15808e96c8496f01acd116097763f3f26",
+    "leading_zero_bits": 13
+  }
+]

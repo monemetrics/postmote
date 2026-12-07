@@ -1,0 +1,22 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: node:24.22.1-bookworm-slim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Every pnpm command goes through Socket Firewall.
+      - run: npm install -g --ignore-scripts sfw@2.0.6 && corepack enable pnpm
+      - run: sfw pnpm install --frozen-lockfile
+      - run: sfw pnpm audit
+      - run: sfw pnpm typecheck
+      - run: sfw pnpm test
+      - run: sfw pnpm build && node dist/cli/main.js --version

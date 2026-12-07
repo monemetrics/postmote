@@ -1,0 +1,62 @@
+{
+  "name": "postmote",
+  "version": "0.1.0",
+  "description": "Email inboxes AI agents create for themselves: CLI and TypeScript SDK for postmote.com. No sign-up form, no API key.",
+  "keywords": [
+    "email",
+    "inbox",
+    "ai-agent",
+    "agents",
+    "mcp",
+    "verification",
+    "otp",
+    "magic-link",
+    "cli",
+    "sdk"
+  ],
+  "homepage": "https://postmote.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/monemetrics/postmote.git"
+  },
+  "bugs": "https://github.com/monemetrics/postmote/issues",
+  "license": "MIT",
+  "author": "Yahya <yahya@monemetrics.com>",
+  "type": "module",
+  "bin": {
+    "postmote": "./dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli/run.d.ts",
+      "default": "./dist/cli/run.js"
+    },
+    "./format": {
+      "types": "./dist/cli/format.d.ts",
+      "default": "./dist/cli/format.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "dev": "node src/cli/main.ts"
+  },
+  "packageManager": "pnpm@12.21.0",
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3"
+  }
+}

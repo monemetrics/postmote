@@ -1,0 +1,124 @@
+// Plain-text output, written for an agent reading a terminal: compact, labelled, no colour.
+
+import type { Account, CreatedAccount, Inbox, Message, MessageSummary, SendResult } from '../index.ts';
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+export function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    if (name[0] === '#') {
+      const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return ENTITIES[name.toLowerCase()] ?? whole;
+  });
+}
+
+/** Every distinct http(s) link in the HTML, in order. */
+export function htmlLinks(html: string): string[] {
+  const links = new Set<string>();
+  for (const match of html.matchAll(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const href = decodeEntities((match[1] ?? match[2] ?? match[3] ?? '').trim());
+    if (/^https?:\/\//i.test(href)) links.add(href);
+  }
+  return [...links];
+}
+
+/** Rough HTML to text, for messages without a text part. */
+export function htmlToText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<(script|style|head)\b[\s\S]*?<\/\1\s*>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|tr|li|h[1-6]|table)\s*>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/[ \t\f\v ]+/g, ' '),
+  )
+    .split('\n').map((line) => line.trim()).join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const fields = (rows: [string, unknown][]) =>
+  rows.filter(([, value]) => value !== undefined).map(([name, value]) => `${`${name}:`.padEnd(12)}${value ?? '-'}`).join('\n');
+
+export function formatAccount(account: Account | CreatedAccount): string {
+  const rows: [string, unknown][] = [
+    ['account', account.id],
+    ['state', account.state],
+    ['expires', account.expires_at ?? 'never'],
+    ['limits', `${account.limits.inboxes} inbox(es), ${account.limits.inbound_per_month} messages/month, kept ${account.limits.retention_hours} h`],
+    ['sending', account.limits.sending === 'none' ? 'receive only'
+      : `${account.limits.sending === 'any' ? 'replies and new mail' : 'replies only'}, ${account.limits.sends_per_month}/month, ${account.limits.sends_per_day}/day`],
+  ];
+  if ('usage' in account) {
+    rows.push(['usage', `${account.usage.inboxes} inbox(es), ${account.usage.inbound_this_month} received and ${account.usage.sent_this_month} sent this month`]);
+  }
+  rows.push(['key', `${account.key.id} (${account.key.scopes.join(', ')})`]);
+  return fields(rows);
+}
+
+export function formatSent(sent: SendResult): string {
+  return fields([
+    ['sent', sent.id],
+    ['status', sent.status],
+    ['from', sent.from],
+    ['to', sent.to.join(', ')],
+    ['quota', `${sent.quota.month_used} of ${sent.quota.month_limit} this month, ${sent.quota.day_used} of ${sent.quota.day_limit} today`],
+  ]);
+}
+
+export function formatInbox(inbox: Inbox): string {
+  return fields([['inbox', inbox.id], ['address', inbox.address], ['created', inbox.created_at], ['expires', inbox.expires_at ?? 'never']]);
+}
+
+export function formatInboxLine(inbox: Inbox): string {
+  return `${inbox.id}  ${inbox.address}${inbox.expires_at ? `  (expires ${inbox.expires_at})` : ''}`;
+}
+
+export function formatSummaryLine(message: MessageSummary): string {
+  return `${message.id}  ${message.received_at}  ${message.from}  ${JSON.stringify(message.subject ?? '')}`;
+}
+
+/** What the hints in formatMessage tell the reader to do: CLI commands, or MCP tool calls. */
+const HINTS = {
+  cli: {
+    unavailable: 'run `postmote read <message>` again shortly',
+    unparseable: 'run `postmote read <message> --raw`',
+    more: 'use --json for everything',
+  },
+  mcp: {
+    unavailable: 'call read_message again shortly',
+    unparseable: 'the raw message is available over the HTTP API (GET /v1/messages/{id}/raw)',
+    more: 'call read_message with a higher max_chars',
+  },
+};
+
+export function formatMessage(message: Message, options: { maxBody?: number; hints?: keyof typeof HINTS } = {}): string {
+  const hints = HINTS[options.hints ?? 'cli'];
+  const head = fields([
+    ['message', message.id],
+    ['from', message.from],
+    ['to', message.to],
+    ['subject', message.subject ?? ''],
+    ['received', message.received_at],
+    ['spam score', message.spam_score ?? undefined],
+    ['sender', message.sender_verified === true ? 'verified (can be replied to)' : message.sender_verified === false ? 'NOT verified (may be forged)' : undefined],
+    ['attachments', message.attachments.length > 0
+      ? message.attachments.map((a) => `${a.filename ?? 'unnamed'} (${a.content_type}, ${a.size} bytes)`).join('; ')
+      : undefined],
+  ]);
+  const parts = [head];
+  if (message.content_error) {
+    parts.push(message.content_error === 'unavailable'
+      ? `body: not available right now; ${hints.unavailable}`
+      : `body: the MIME is broken; ${hints.unparseable}`);
+  }
+  let body = message.text?.trim() || (message.html ? htmlToText(message.html) : '');
+  const max = options.maxBody ?? 20_000;
+  if (body.length > max) body = `${body.slice(0, max)}\n[... ${body.length - max} more characters; ${hints.more}]`;
+  if (body) parts.push(`\n${body}`);
+  const links = message.html ? htmlLinks(message.html) : [];
+  if (links.length > 0) parts.push(`\nlinks:\n${links.map((link) => `  ${link}`).join('\n')}`);
+  return parts.join('\n');
+}
