@@ -36,7 +36,7 @@ Node 20 or newer. `npx -y postmote <command>`, or `npm install -g postmote`.
 | `account` · `inbox list` · `inbox delete INBOX` | State, limits, usage · inboxes |
 | `claim [--wait]` | Link for a human to claim the account: no expiry, higher limits |
 | `link [--wait]` | New or lost key: ask a human to add it to their account |
-| `reply ID --text T` · `send --to A --subject S --text T` · `sent` | Sending, on claimed accounts ([details](https://postmote.com/docs/sending.md)) |
+| `reply ID --text T` · `send --to A --subject S --text T` · `sent` | Sending, on the Agent plan ([details](https://postmote.com/docs/sending.md)) |
 | `webhook add URL` · `webhook list/test/deliveries/delete` | POST new mail to your server (Agent plan) |
 
 `--json` prints the API's JSON. Errors say what to do next. Exit code 3 means `wait` timed out.

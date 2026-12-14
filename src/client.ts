@@ -254,7 +254,7 @@ export class Postmote {
   // Not retried automatically: a lost answer could mean it was sent. Check sent() first.
 
   /**
-   * Answer a received message, from the inbox it arrived in, to its sender. Claimed accounts
+   * Answer a received message, from the inbox it arrived in, to its sender. Agent plan
    * only; the sender must be verified (`sender_verified` on the message).
    */
   reply(messageId: string, options: { text: string; html?: string; fromName?: string; signal?: AbortSignal }): Promise<SendResult> {

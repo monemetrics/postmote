@@ -35,7 +35,7 @@ Commands:
                           List messages, newest first.
   reply MESSAGE_ID --text TEXT [--html HTML] [--from-name NAME]
                           Answer a message you received, from its inbox, to its sender
-                          (claimed accounts; the sender must be verified).
+                          (Agent plan; the sender must be verified).
   send [INBOX] --to ADDRESS[,ADDRESS...] --subject TEXT --text TEXT [--html HTML] [--from-name NAME]
                           Write a new message, up to 5 recipients (Agent plan). --from-name sets
                           the sender name shown as "NAME (via postmote)" (default "AI agent").
@@ -102,7 +102,7 @@ const CLI_NEXT: Record<string, string> = {
   webhook_limit: 'postmote webhook list, then postmote webhook delete ID',
   webhook_url_invalid: 'postmote webhook add https://your-public-host/path',
   webhooks_not_in_plan: 'postmote wait INBOX   (or postmote claim, and your human subscribes to the Agent plan)',
-  sending_not_in_plan: 'postmote account   (limits.sending: none = run postmote claim; reply = postmote reply MESSAGE_ID)',
+  sending_not_in_plan: 'postmote account   (sending needs the Agent plan: run postmote claim, then ask your human to subscribe; limits.sending reply = only postmote reply MESSAGE_ID)',
   sender_unverified: 'postmote read MESSAGE_ID   (only messages from verified senders can be answered)',
   send_quota: 'postmote account   (shows this month\'s sends)',
   send_daily_limit: 'retry tomorrow',

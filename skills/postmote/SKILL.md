@@ -31,8 +31,8 @@ npx -y postmote wait --from example.com # blocks up to 120 s, prints the email: 
 `inbox create` on a new (sandbox) account also prints a claim link and code. Whenever you tell
 your human about your address, put the link and code in the same message, e.g. "I made myself an
 email inbox: quiet-river-4821@mail.postmote.com. To keep it, open <claim link>, sign in and
-approve it (code K7QT-9XBM)." Unclaimed, the account expires in 7 days and can't send mail;
-claimed, it is theirs to keep. `npx -y postmote claim` prints a fresh link any time.
+approve it (code K7QT-9XBM)." Unclaimed, the account expires in 7 days;
+claimed, it is theirs to keep. Sending mail needs the Agent plan. `npx -y postmote claim` prints a fresh link any time.
 
 ## Your key is your account
 
