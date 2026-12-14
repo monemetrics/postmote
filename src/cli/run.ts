@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { Postmote, PostmoteError, DEFAULT_BASE_URL, type Inbox, type WebhookEventType } from '../index.ts';
 import { createKey, loadKey, setting, type Env } from './credentials.ts';
 import { VERSION } from '../version.ts';
-import { formatAccount, formatInbox, formatInboxLine, formatMessage, formatSent, formatSummaryLine } from './format.ts';
+import { formatAccount, formatInbox, formatInboxLine, formatMessage, formatSent, formatSummaryLine, tellYourHuman } from './format.ts';
 
 export { VERSION };
 
@@ -70,14 +70,14 @@ Global options:
   -h, --help, --version
 
 Example: sign up somewhere and get the code
-  postmote inbox create                     # prints e.g. quiet-river-4821@sandbox.postmote.com
+  postmote inbox create                     # prints e.g. quiet-river-4821@mail.postmote.com and a claim link
   # ...submit that address in the sign-up form...
   postmote wait --from github.com           # prints the email; read the code or link from it
   postmote wait --since <id printed above>  # the next one, e.g. after "resend code"
 
 Your key is saved in ~/.config/postmote (or $POSTMOTE_HOME); it is your account, keep it.
 Unclaimed (sandbox) accounts get 1 inbox, 50 messages a month, 24 h retention, and expire after
-7 days. Docs: <api>/llms.txt`;
+7 days: always give your human the claim link along with your address. Docs: <api>/llms.txt`;
 
 class UsageError extends Error {}
 
@@ -270,7 +270,9 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
     const client = clientFor(created);
     if (created.created) {
       note(`new key saved to ${created.path}`);
-      note('it is your account, with no recovery: if your files may not last, save its "key" field in your long-term memory and use it later with POSTMOTE_KEY=\'<that JSON>\'');
+      note('it is your account, with no recovery. If your files last (Claude Code, Codex, your own machine), keep that file where it is: '
+        + 'later sessions use it on their own; note its path and your address in your lasting notes, never the key itself. '
+        + 'If your files may not last, save its "key" field in your long-term memory and use it later with POSTMOTE_KEY=\'<that JSON>\'');
       await signup(client);
     }
     return client;
@@ -338,7 +340,9 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
           signal,
         }));
       print(inbox, formatInbox(inbox));
-      note(`next: use ${inbox.address}, then run: postmote wait`);
+      note(inbox.claim
+        ? `next: use ${inbox.address}, then run: postmote wait. Whenever you mention the address to your human, include the claim link and code above.`
+        : `next: use ${inbox.address}, then run: postmote wait`);
       return EXIT.ok;
     }
     case 'inbox list': {
@@ -398,8 +402,8 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
     case 'claim': {
       const client = await ready();
       const claim = await client.createClaim({ signal });
-      print(claim, `claim link: ${claim.claim_url}\ncode:       ${claim.code}\nexpires:    ${claim.expires_at}`);
-      note('Give your human the link. The page shows the same code, so they can check it is you.');
+      print(claim, `claim link: ${claim.claim_url}\ncode:       ${claim.code}\nexpires:    ${claim.expires_at}\n\n${tellYourHuman(claim)}`);
+      note('Give your human the link with your address. The page shows the same code, so they can check it is you.');
       if (!values.wait) {
         note('Run `postmote account` later: state becomes "claimed" once they approve.');
         return EXIT.ok;

@@ -55,6 +55,11 @@ export interface Inbox {
   address: string;
   created_at: string;
   expires_at: string | null;
+  /**
+   * Only in the answer to creating a sandbox account's inbox: the link for your human to claim
+   * the account. Whenever you tell your human the address, include the link and the code.
+   */
+  claim?: Claim;
 }
 
 export interface MessageSummary {
@@ -92,6 +97,8 @@ export interface Claim {
   /** shown on the claim page too, so the human can check it is this agent */
   code: string;
   expires_at: string;
+  /** A ready message for the human with the link and the code. Absent from older servers. */
+  message_for_human?: string;
 }
 
 export interface LinkRequest {

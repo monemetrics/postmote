@@ -1,6 +1,6 @@
 // Plain-text output, written for an agent reading a terminal: compact, labelled, no colour.
 
-import type { Account, CreatedAccount, Inbox, Limits, Message, MessageSummary, SendResult } from '../index.ts';
+import type { Account, Claim, CreatedAccount, Inbox, Limits, Message, MessageSummary, SendResult } from '../index.ts';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
@@ -88,7 +88,19 @@ export function formatSent(sent: SendResult): string {
 }
 
 export function formatInbox(inbox: Inbox): string {
-  return fields([['inbox', inbox.id], ['address', inbox.address], ['created', inbox.created_at], ['expires', inbox.expires_at ?? 'never']]);
+  const rows: [string, unknown][] = [['inbox', inbox.id], ['address', inbox.address], ['created', inbox.created_at], ['expires', inbox.expires_at ?? 'never']];
+  if (!inbox.claim) return fields(rows);
+  rows.push(['claim link', inbox.claim.claim_url], ['claim code', inbox.claim.code]);
+  return `${fields(rows)}\n\n${tellYourHuman(inbox.claim, inbox.address)}`;
+}
+
+/** The block an agent passes on to its human: the claim link always travels with the address. */
+export function tellYourHuman(claim: Claim, address?: string): string {
+  const message = claim.message_for_human ?? [
+    address ? `I made myself an email inbox: ${address}.` : 'I have a postmote email account.',
+    `To keep it, open ${claim.claim_url} , sign in and approve it (check the code is ${claim.code}).`,
+  ].join(' ');
+  return `Tell your human, with the link (unclaimed, this account expires in 7 days):\n  ${message}`;
 }
 
 export function formatInboxLine(inbox: Inbox): string {

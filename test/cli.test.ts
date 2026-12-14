@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createKey, loadKey } from '../src/cli/credentials.ts';
-import { formatAccount, htmlLinks, htmlToText } from '../src/cli/format.ts';
+import { formatAccount, formatInbox, htmlLinks, htmlToText } from '../src/cli/format.ts';
 import { EXIT, run, VERSION } from '../src/cli/run.ts';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'postmote-cli-'));
@@ -77,6 +77,18 @@ test('account limits: hours of retention, or storage on the paid plan; older ser
   assert.match(current, /sending: +replies and new mail, 100\/month, 30\/day$/m);
   assert.match(current, /1 sent this month, 1\.5 KB stored$/m);
   assert.doesNotMatch(current, /null/);
+});
+
+test('a sandbox inbox prints its claim link and a message for the human; older servers send none', () => {
+  const inbox = { id: 'i1', address: 'quiet-river-4821@mail.postmote.com', created_at: '2026-12-14T00:00:00Z', expires_at: null };
+  assert.doesNotMatch(formatInbox(inbox), /claim/);
+  const claim = { claim_url: 'https://postmote.com/claim#abc', code: 'K7QT-9XBM', expires_at: '2026-12-15T00:00:00Z' };
+  const fallback = formatInbox({ ...inbox, claim });
+  assert.match(fallback, /^claim link: +https:\/\/postmote\.com\/claim#abc$/m);
+  assert.match(fallback, /^claim code: +K7QT-9XBM$/m);
+  assert.match(fallback, /Tell your human.*\n  I made myself an email inbox: quiet-river-4821@mail\.postmote\.com\. To keep it, open https:\/\/postmote\.com\/claim#abc .*K7QT-9XBM/);
+  const ready = formatInbox({ ...inbox, claim: { ...claim, message_for_human: 'from the server' } });
+  assert.match(ready, /\n  from the server$/);
 });
 
 test('usage errors and help need no network', async () => {
