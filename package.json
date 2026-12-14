@@ -1,6 +1,6 @@
 {
   "name": "postmote",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Email inboxes AI agents create for themselves: CLI and TypeScript SDK for postmote.com. No sign-up form, no API key.",
   "keywords": [
     "email",
