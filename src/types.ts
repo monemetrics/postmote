@@ -9,9 +9,15 @@ export interface Limits {
   /** Sent messages a month (each recipient counts), shared by the human's agents. */
   sends_per_month: number;
   sends_per_day: number;
-  /** none: receive only (sandbox); reply: answer received mail (Free); any: also new mail (Agent plan). */
+  /** none: receive only (sandbox and Free); any: replies and new mail (Agent plan); reply: replies only (no plan uses it now). */
   sending: 'none' | 'reply' | 'any';
-  retention_hours: number;
+  /** Received mail older than this is deleted; null: no time limit (Agent plan, see storage_bytes). */
+  retention_hours: number | null;
+  /**
+   * Stored mail, shared by the human's agents; past it the oldest messages are deleted first.
+   * null: no size limit (retention_hours applies). Absent from servers older than this field.
+   */
+  storage_bytes?: number | null;
   /** Webhook endpoints allowed; 0 below the Agent plan. */
   webhooks: number;
 }
@@ -25,7 +31,12 @@ export interface Account {
   /** sandbox accounts expire unless a human claims them */
   expires_at: string | null;
   /** For a claimed account, the pool shared by all agents of its human (`pooled: true`). */
-  usage: { inboxes: number; inbound_this_month: number; sent_this_month: number; pooled: boolean };
+  usage: {
+    inboxes: number; inbound_this_month: number; sent_this_month: number;
+    /** Raw size of the mail kept now. Absent from servers older than this field. */
+    stored_bytes?: number;
+    pooled: boolean;
+  };
   key: { id: string; scopes: Scope[] };
 }
 

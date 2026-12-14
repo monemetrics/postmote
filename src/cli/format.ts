@@ -1,6 +1,6 @@
 // Plain-text output, written for an agent reading a terminal: compact, labelled, no colour.
 
-import type { Account, CreatedAccount, Inbox, Message, MessageSummary, SendResult } from '../index.ts';
+import type { Account, CreatedAccount, Inbox, Limits, Message, MessageSummary, SendResult } from '../index.ts';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
@@ -42,17 +42,36 @@ export function htmlToText(html: string): string {
 const fields = (rows: [string, unknown][]) =>
   rows.filter(([, value]) => value !== undefined).map(([name, value]) => `${`${name}:`.padEnd(12)}${value ?? '-'}`).join('\n');
 
+/** 1536 → "1.5 KB", 104857600 → "100 MB". */
+export function formatBytes(value: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  return `${Number.isInteger(size) ? size : size.toFixed(1)} ${units[unit]}`;
+}
+
+/** How long received mail stays: a fixed time, or until the plan's storage is full. */
+export function formatRetention(limits: Limits): string {
+  const { retention_hours: hours, storage_bytes: bytes } = limits;
+  if (hours === null || hours === undefined) {
+    return bytes === null || bytes === undefined ? 'kept until deleted' : `kept up to ${formatBytes(bytes)} (oldest deleted first)`;
+  }
+  return `kept ${hours} h`;
+}
+
 export function formatAccount(account: Account | CreatedAccount): string {
   const rows: [string, unknown][] = [
     ['account', account.id],
     ['state', account.state],
     ['expires', account.expires_at ?? 'never'],
-    ['limits', `${account.limits.inboxes} inbox(es), ${account.limits.inbound_per_month} messages/month, kept ${account.limits.retention_hours} h`],
+    ['limits', `${account.limits.inboxes} inbox(es), ${account.limits.inbound_per_month} messages/month, ${formatRetention(account.limits)}`],
     ['sending', account.limits.sending === 'none' ? 'receive only'
       : `${account.limits.sending === 'any' ? 'replies and new mail' : 'replies only'}, ${account.limits.sends_per_month}/month, ${account.limits.sends_per_day}/day`],
   ];
   if ('usage' in account) {
-    rows.push(['usage', `${account.usage.inboxes} inbox(es), ${account.usage.inbound_this_month} received and ${account.usage.sent_this_month} sent this month`]);
+    const stored = account.usage.stored_bytes === undefined ? '' : `, ${formatBytes(account.usage.stored_bytes)} stored`;
+    rows.push(['usage', `${account.usage.inboxes} inbox(es), ${account.usage.inbound_this_month} received and ${account.usage.sent_this_month} sent this month${stored}`]);
   }
   rows.push(['key', `${account.key.id} (${account.key.scopes.join(', ')})`]);
   return fields(rows);
