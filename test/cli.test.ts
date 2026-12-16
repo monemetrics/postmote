@@ -62,19 +62,24 @@ test('html to text keeps the words and line structure', () => {
   assert.equal(htmlToText(html), 'Your code:\n123 456\nBye\nnow 😀');
 });
 
-test('account limits: hours of retention, or storage on the paid plan; older servers still read', () => {
+test('account limits: retention time, storage, or both; older servers still read', () => {
   const base = { id: 'a1', name: null, state: 'claimed' as const, created_at: '2026-12-14T00:00:00Z', expires_at: null, key: { id: 'k1', scopes: [] } };
   const usage = { inboxes: 2, inbound_this_month: 5, sent_this_month: 1, pooled: true };
   const free = { inboxes: 3, inbound_per_month: 100, sends_per_month: 0, sends_per_day: 0, sending: 'none' as const, webhooks: 0 };
-  const paid = { inboxes: 25, inbound_per_month: 10000, sends_per_month: 100, sends_per_day: 30, sending: 'any' as const, webhooks: 5 };
+  const paid = { inboxes: 25, inbound_per_month: 10000, sends_per_month: 1000, sends_per_day: 100, sending: 'any' as const, webhooks: 5 };
 
   const old = formatAccount({ ...base, limits: { ...free, retention_hours: 168 }, usage });
-  assert.match(old, /limits: +3 inbox\(es\), 100 messages\/month, kept 168 h$/m);
+  assert.match(old, /limits: +3 inbox\(es\), 100 messages\/month, kept 7 days$/m);
   assert.match(old, /usage: +2 inbox\(es\), 5 received and 1 sent this month$/m, 'no stored size from an older server');
 
-  const current = formatAccount({ ...base, limits: { ...paid, retention_hours: null, storage_bytes: 100 * 1024 * 1024 }, usage: { ...usage, stored_bytes: 1536 } });
-  assert.match(current, /kept up to 100 MB \(oldest deleted first\)$/m);
-  assert.match(current, /sending: +replies and new mail, 100\/month, 30\/day$/m);
+  const both = formatAccount({ ...base, limits: { ...free, inbound_per_month: 1000, retention_hours: 720, storage_bytes: 250 * 1024 * 1024 }, usage });
+  assert.match(both, /1000 messages\/month, kept 30 days, up to 250 MB \(oldest deleted first\)$/m);
+  const sandbox = formatAccount({ ...base, limits: { ...free, retention_hours: 24, storage_bytes: null }, usage });
+  assert.match(sandbox, /kept 24 h$/m);
+
+  const current = formatAccount({ ...base, limits: { ...paid, retention_hours: null, storage_bytes: 2 * 1024 * 1024 * 1024 }, usage: { ...usage, stored_bytes: 1536 } });
+  assert.match(current, /kept up to 2 GB \(oldest deleted first\)$/m);
+  assert.match(current, /sending: +replies and new mail, 1000\/month, 100\/day$/m);
   assert.match(current, /1 sent this month, 1\.5 KB stored$/m);
   assert.doesNotMatch(current, /null/);
 });

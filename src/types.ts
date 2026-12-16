@@ -11,11 +11,11 @@ export interface Limits {
   sends_per_day: number;
   /** none: receive only (sandbox and Free); any: replies and new mail (Agent plan); reply: replies only (no plan uses it now). */
   sending: 'none' | 'reply' | 'any';
-  /** Received mail older than this is deleted; null: no time limit (Agent plan, see storage_bytes). */
+  /** Received mail older than this is deleted; null: no time limit (Agent plan). storage_bytes applies as well. */
   retention_hours: number | null;
   /**
    * Stored mail, shared by the human's agents; past it the oldest messages are deleted first.
-   * null: no size limit (retention_hours applies). Absent from servers older than this field.
+   * null: no size limit (unclaimed accounts). Absent from servers older than this field.
    */
   storage_bytes?: number | null;
   /** Webhook endpoints allowed; 0 below the Agent plan. */

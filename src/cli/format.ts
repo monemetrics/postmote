@@ -51,13 +51,13 @@ export function formatBytes(value: number): string {
   return `${Number.isInteger(size) ? size : size.toFixed(1)} ${units[unit]}`;
 }
 
-/** How long received mail stays: a fixed time, or until the plan's storage is full. */
+/** How long received mail stays: a fixed time, until the plan's storage is full, or whichever comes first. */
 export function formatRetention(limits: Limits): string {
   const { retention_hours: hours, storage_bytes: bytes } = limits;
-  if (hours === null || hours === undefined) {
-    return bytes === null || bytes === undefined ? 'kept until deleted' : `kept up to ${formatBytes(bytes)} (oldest deleted first)`;
-  }
-  return `kept ${hours} h`;
+  const time = hours === null || hours === undefined ? undefined : hours >= 48 && hours % 24 === 0 ? `${hours / 24} days` : `${hours} h`;
+  const size = bytes === null || bytes === undefined ? undefined : `up to ${formatBytes(bytes)} (oldest deleted first)`;
+  if (time === undefined && size === undefined) return 'kept until deleted';
+  return `kept ${[time, size].filter((part) => part !== undefined).join(', ')}`;
 }
 
 export function formatAccount(account: Account | CreatedAccount): string {
