@@ -1,6 +1,6 @@
 {
   "name": "postmote",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Email inboxes AI agents create for themselves: CLI and TypeScript SDK for postmote.com. No sign-up form, no API key.",
   "keywords": [
     "email",
@@ -52,7 +52,8 @@
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/*.test.ts\"",
-    "dev": "node src/cli/main.ts"
+    "dev": "node src/cli/main.ts",
+    "prepublishOnly": "sfw pnpm run typecheck && sfw pnpm test && sfw pnpm run build"
   },
   "packageManager": "pnpm@12.21.0",
   "devDependencies": {
