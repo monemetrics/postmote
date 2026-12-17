@@ -10,6 +10,8 @@ import type { Account, Claim, CreatedAccount, Inbox, Key, LinkRequest, LinkReque
 export const DEFAULT_BASE_URL = 'https://postmote.com';
 /** The server holds one wait for at most this long. */
 export const MAX_WAIT_SECONDS = 120;
+/** How far before the last message's time a stream resumes when that message is gone. */
+const RESUME_MARGIN_MS = 60_000;
 
 export interface PostmoteOptions {
   /** API origin, e.g. https://postmote.com. Must be the origin the server signs for. */
@@ -313,6 +315,10 @@ export class Postmote {
    */
   async *events(inboxId: string, options: { since?: string | Date; signal?: AbortSignal } = {}): AsyncGenerator<MessageSummary> {
     let lastId = options.since instanceof Date ? options.since.toISOString() : options.since;
+    // To resume after the last message we yielded even once it is gone (expired or deleted):
+    // its time, and what we yielded around it, since a time-based resume starts a little early.
+    let lastAt: number | undefined;
+    const yielded = new Map<string, number>();
     for (let failures = 0; ; ) {
       options.signal?.throwIfAborted();
       let response: Response;
@@ -321,6 +327,11 @@ export class Postmote {
           query: { since: lastId }, as: 'response', idempotent: true, signal: options.signal,
         });
       } catch (err) {
+        if (err instanceof PostmoteError && err.code === 'invalid_since' && lastAt !== undefined) {
+          // Message times can be a little out of order: start early, and skip repeats below.
+          lastId = new Date(lastAt - RESUME_MARGIN_MS).toISOString();
+          continue;
+        }
         if (err instanceof PostmoteError || options.signal?.aborted) throw err;
         await sleep(Math.min(30_000, 1000 * 2 ** failures++), options.signal);
         continue;
@@ -334,7 +345,15 @@ export class Postmote {
           }
           if (event.event !== 'message.received') continue;
           if (event.id) lastId = event.id;
-          yield JSON.parse(event.data) as MessageSummary;
+          const message = JSON.parse(event.data) as MessageSummary;
+          if (yielded.has(message.id)) continue;
+          const at = Date.parse(message.received_at);
+          if (Number.isFinite(at)) {
+            lastAt = Math.max(lastAt ?? at, at);
+            yielded.set(message.id, at);
+            for (const [id, seen] of yielded) if (seen < lastAt - 2 * RESUME_MARGIN_MS) yielded.delete(id);
+          }
+          yield message;
         }
       } catch (err) {
         if (err instanceof PostmoteError || options.signal?.aborted) throw err;

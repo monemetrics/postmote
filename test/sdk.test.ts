@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash, createHmac, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { exportKey, generateKey, importKey, parseEventStream, signRequest, solveChallenge, verifyWebhook, WebhookVerificationError } from '../src/index.ts';
+import { exportKey, generateKey, importKey, parseEventStream, Postmote, signRequest, solveChallenge, verifyWebhook, WebhookVerificationError } from '../src/index.ts';
 
 const now = Date.UTC(2026, 10, 30, 12);
 
@@ -124,4 +124,34 @@ test('verifyWebhook accepts Standard Webhooks signatures, and nothing else', () 
   assert.throws(() => verifyWebhook(`whsec_${randomBytes(24).toString('base64')}`, headers, body, { now: at }), WebhookVerificationError);
   assert.throws(() => verifyWebhook(secret, headers, body, { now: at + 301_000 }), /too old/);
   assert.throws(() => verifyWebhook(secret, { ...headers, 'webhook-id': 'd2' }, body, { now: at }), WebhookVerificationError);
+});
+
+test('events resumes by time when the message it resumes after is gone', async () => {
+  const inbox = '0b7c2f9e-6a51-4c1e-9d3a-2f6e8c4b1a70';
+  const msg = (n: number, at: string) => ({
+    id: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`, inbox_id: inbox, from: 'a@example.com', to: 'b@example.com',
+    subject: null, received_at: at, size: 1, spam_score: null, sender_verified: null,
+  });
+  const [a, b, c] = [msg(1, '2026-12-17T10:00:00.000Z'), msg(2, '2026-12-17T10:00:30.500Z'), msg(3, '2026-12-17T10:00:30.400Z')];
+  const sse = (...messages: ReturnType<typeof msg>[]) => new Response(
+    messages.map((m) => `event: message.received\nid: ${m.id}\ndata: ${JSON.stringify(m)}\n\n`).join(''),
+    { headers: { 'content-type': 'text/event-stream' } });
+  const asked: (string | null)[] = [];
+  const fetch = async (url: string | URL | Request) => {
+    const since = new URL(String(url)).searchParams.get('since');
+    asked.push(since);
+    if (asked.length === 1) return sse(a, b); // then the connection drops
+    if (since === b.id) {
+      return new Response(JSON.stringify({ error: 'invalid_since', message: 'gone', next: null, docs: null }), { status: 400, headers: { 'content-type': 'application/json' } });
+    }
+    return sse(a, c, b); // c was received just before b, but stored after it
+  };
+  const client = new Postmote({ baseUrl: 'https://postmote.test', key: generateKey(), fetch: fetch as typeof globalThis.fetch });
+  const got: string[] = [];
+  for await (const message of client.events(inbox)) {
+    got.push(message.id);
+    if (got.length === 3) break;
+  }
+  assert.deepEqual(got, [a.id, b.id, c.id], 'each message once, none lost');
+  assert.deepEqual(asked, [null, b.id, '2026-12-17T09:59:30.500Z']);
 });

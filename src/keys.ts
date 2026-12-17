@@ -41,6 +41,11 @@ export function importKey(source: Ed25519Jwk | string): AgentKey {
   if (source.kty !== 'OKP' || source.crv !== 'Ed25519' || typeof source.d !== 'string') {
     throw new Error('expected an Ed25519 JWK with a private part ("d")');
   }
-  // Node checks that "x" belongs to "d".
-  return fromPrivateKey(createPrivateKey({ format: 'jwk', key: { ...source } }));
+  // Node derives the public key from "d" and ignores "x", so check that they match: a mismatch
+  // means the key was damaged, and it would otherwise sign as some other key with no account.
+  const key = fromPrivateKey(createPrivateKey({ format: 'jwk', key: { ...source } }));
+  if (typeof source.x === 'string' && source.x !== key.pubkey) {
+    throw new Error('this Ed25519 JWK is damaged: its public part ("x") does not match its private part ("d")');
+  }
+  return key;
 }
