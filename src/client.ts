@@ -99,15 +99,18 @@ export class Postmote {
   /**
    * Turn this key into a sandbox account: fetch a proof-of-work challenge, solve it (about a
    * second), create the account. Calling it again for a key that has an account is harmless.
+   * `ref`: a referral code your human gave you; whoever claims the account gets its trial.
    */
-  async signup(options: { signal?: AbortSignal } = {}): Promise<CreatedAccount | Account> {
+  async signup(options: { signal?: AbortSignal; ref?: string } = {}): Promise<CreatedAccount | Account> {
     for (let attempt = 1; ; attempt++) {
       const challenge = await this.request<Challenge>('POST', '/v1/challenges', {
         body: { pubkey: this.key.pubkey, scope: 'create_account' }, signed: false, idempotent: true, signal: options.signal,
       });
       const counter = await solveChallenge(challenge, { signal: options.signal });
       try {
-        return await this.request<CreatedAccount>('POST', '/v1/accounts', { body: { challenge, counter }, signal: options.signal });
+        return await this.request<CreatedAccount>('POST', '/v1/accounts', {
+          body: { challenge, counter, ...(options.ref ? { ref: options.ref } : {}) }, signal: options.signal,
+        });
       } catch (err) {
         if (!(err instanceof PostmoteError)) throw err;
         // An earlier attempt may have got through before its answer was lost.
@@ -127,9 +130,10 @@ export class Postmote {
   /**
    * A link for a human to claim this sandbox account: they sign in, approve, and the account's
    * limits become their plan's. Show them `claim_url` and `code`; `account()` shows "claimed" after.
+   * `ref`: a referral code, if the account was made without one (the first code given sticks).
    */
-  createClaim(options: { signal?: AbortSignal } = {}): Promise<Claim> {
-    return this.request('POST', '/v1/claims', { signal: options.signal });
+  createClaim(options: { signal?: AbortSignal; ref?: string } = {}): Promise<Claim> {
+    return this.request('POST', '/v1/claims', { ...(options.ref ? { body: { ref: options.ref } } : {}), signal: options.signal });
   }
 
   /**

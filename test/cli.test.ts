@@ -113,3 +113,37 @@ test('package.json and the code agree on the version', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
   assert.equal(pkg.version, VERSION);
 });
+
+test('--ref (or $POSTMOTE_REF) goes with the sign-up and the claim, and says whether it took', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+    bodies.push({ path: `${init?.method} ${url.pathname}`, ...body });
+    const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
+    if (url.pathname === '/v1/challenges') {
+      return json({ seed: 'AAAAAAAAAAAAAAAAAAAAAA', difficulty: 0, exp: 4_000_000_000, scope: 'create_account', pubkey: body.pubkey, mac: 'x' });
+    }
+    if (url.pathname === '/v1/accounts') {
+      return json({
+        id: 'a1', state: 'sandbox', created_at: '2026-12-17T00:00:00Z', expires_at: '2026-12-24T00:00:00Z', key: { id: 'k1', scopes: [] },
+        limits: { inboxes: 1, inbound_per_month: 50, sends_per_month: 0, sends_per_day: 0, sending: 'none', retention_hours: 24, webhooks: 0 },
+        referral: { code: 'simon', accepted: true, trial_days: 14 },
+      }, 201);
+    }
+    if (url.pathname === '/v1/claims') {
+      return json({ claim_url: 'https://postmote.test/claim#t', code: 'K7QT-9XBM', expires_at: '2026-12-18T00:00:00Z',
+        referral: { code: 'nope', accepted: false, reason: 'no such referral code' } }, 201);
+    }
+    return json({ error: 'not_found', message: 'no', next: null }, 404);
+  };
+  let err = '';
+  const io = { stdout: () => {}, stderr: (t: string) => { err += t; }, env: { POSTMOTE_HOME: temp() }, fetch: fakeFetch };
+  assert.equal(await run(['signup', '--ref', 'simon'], io), EXIT.ok);
+  assert.equal(bodies.find((b) => b.path === 'POST /v1/accounts')?.ref, 'simon');
+  assert.match(err, /referral code simon accepted: .* 14 days of the Agent plan free/);
+
+  assert.equal(await run(['claim'], { ...io, env: { ...io.env, POSTMOTE_REF: 'nope' } }), EXIT.ok);
+  assert.equal(bodies.find((b) => b.path === 'POST /v1/claims')?.ref, 'nope');
+  assert.match(err, /referral code nope not used: no such referral code/);
+});

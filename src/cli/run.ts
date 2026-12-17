@@ -1,7 +1,7 @@
 // The postmote CLI. `run` takes argv and an IO object so tests can drive it in-process.
 
 import { parseArgs } from 'node:util';
-import { Postmote, PostmoteError, DEFAULT_BASE_URL, type Inbox, type WebhookEventType } from '../index.ts';
+import { Postmote, PostmoteError, DEFAULT_BASE_URL, type Inbox, type Referral, type WebhookEventType } from '../index.ts';
 import { createKey, loadKey, setting, type Env } from './credentials.ts';
 import { VERSION } from '../version.ts';
 import { formatAccount, formatInbox, formatInboxLine, formatMessage, formatSent, formatSummaryLine, tellYourHuman } from './format.ts';
@@ -67,6 +67,8 @@ INBOX is an inbox id or address; leave it out when you have exactly one inbox.
 Global options:
   --json                  Print JSON (the API's own shapes) instead of text
   --api URL               API origin (default ${DEFAULT_BASE_URL}, or $POSTMOTE_API_URL)
+  --ref CODE              A referral code from your human (or $POSTMOTE_REF): used when your
+                          account is created, or with claim. Whoever claims it gets a free trial.
   -h, --help, --version
 
 Example: sign up somewhere and get the code
@@ -114,6 +116,7 @@ const CLI_NEXT: Record<string, string> = {
 const OPTIONS = {
   api: { type: 'string' },
   json: { type: 'boolean' },
+  ref: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean' },
   'local-part': { type: 'string' },
@@ -136,7 +139,7 @@ const OPTIONS = {
 } as const;
 
 type OptionName = keyof typeof OPTIONS;
-const GLOBAL: OptionName[] = ['api', 'json', 'help', 'version'];
+const GLOBAL: OptionName[] = ['api', 'json', 'help', 'version', 'ref'];
 
 const COMMANDS: Record<string, { options: OptionName[]; positionals: [min: number, max: number] }> = {
   signup: { options: ['new'], positionals: [0, 0] },
@@ -257,9 +260,21 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
   const clientFor = (key: Awaited<ReturnType<typeof loadKey>>) =>
     new Postmote({ baseUrl: api, key: key!.key, fetch: io.fetch, userAgent: `postmote-cli/${VERSION}` });
 
+  const ref = values.ref ?? (io.env.POSTMOTE_REF || undefined);
+
+  /** Says whether a referral code took. */
+  function noteReferral(referral: Referral | undefined) {
+    if (!referral) return;
+    note(referral.accepted
+      ? `referral code ${referral.code} accepted: when your human claims this account, they get ${referral.trial_days ?? 0} days of the Agent plan free`
+      : `referral code ${referral.code} not used: ${referral.reason ?? 'not accepted'}`);
+  }
+
   async function signup(client: Postmote) {
     note('creating your account (proof of work, about a second)...');
-    return client.signup({ signal });
+    const account = await client.signup({ signal, ref });
+    noteReferral('referral' in account ? account.referral : undefined);
+    return account;
   }
 
   /** A client whose key has an account, creating both on first use. */
@@ -401,7 +416,8 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
     }
     case 'claim': {
       const client = await ready();
-      const claim = await client.createClaim({ signal });
+      const claim = await client.createClaim({ signal, ref });
+      noteReferral(claim.referral);
       print(claim, `claim link: ${claim.claim_url}\ncode:       ${claim.code}\nexpires:    ${claim.expires_at}\n\n${tellYourHuman(claim)}`);
       note('Give your human the link with your address. The page shows the same code, so they can check it is you.');
       if (!values.wait) {

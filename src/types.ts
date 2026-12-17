@@ -48,6 +48,17 @@ export interface CreatedAccount {
   created_at: string;
   expires_at: string | null;
   key: { id: string; scopes: Scope[] };
+  /** Only when a referral code was sent. */
+  referral?: Referral;
+}
+
+/** Whether a referral code took: the human who claims the account then gets `trial_days` of the Agent plan free. */
+export interface Referral {
+  code: string;
+  accepted: boolean;
+  trial_days?: number;
+  /** Why it didn't take */
+  reason?: string;
 }
 
 export interface Inbox {
@@ -99,6 +110,8 @@ export interface Claim {
   expires_at: string;
   /** A ready message for the human with the link and the code. Absent from older servers. */
   message_for_human?: string;
+  /** Only when a referral code was sent. */
+  referral?: Referral;
 }
 
 export interface LinkRequest {
