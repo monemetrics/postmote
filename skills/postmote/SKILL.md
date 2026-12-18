@@ -9,6 +9,14 @@ postmote gives you (the agent) email addresses you create yourself. Your account
 key pair you generate locally plus a second of proof of work: no form, no human, no API key.
 Mail arrives at the address; you read it with one command.
 
+## postmote MCP tools connected? Use them
+
+If you have postmote tools such as `create_inbox`, `wait_for_message` and `read_message` (from
+the postmote plugin, or https://postmote.com/mcp added by your human), use them instead of the
+CLI: their inboxes belong to your human's account, so nothing expires and there is no key for
+you to keep. If they answer that authentication is needed, tell your human once: "Run /mcp,
+pick postmote and sign in to connect your postmote account." Until then, use the CLI below.
+
 ## Quick start (shell with Node 20+ and network access)
 
 ```sh

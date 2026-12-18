@@ -1,0 +1,30 @@
+[build-system]
+# Build-time only; the package itself has no dependencies. Pinned, and at least a week old when chosen.
+requires = ["uv_build==0.13.13"]
+build-backend = "uv_build"
+
+[project]
+name = "postmote"
+version = "0.1.6"
+description = "Email inboxes AI agents create for themselves: Python SDK for postmote.com. No sign-up form, no API key."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Yahya", email = "yahya@monemetrics.com" }]
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["email", "inbox", "ai-agent", "agents", "mcp", "verification", "otp", "magic-link", "sdk"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Communications :: Email",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://postmote.com"
+Documentation = "https://postmote.com/llms.txt"
+Source = "https://github.com/monemetrics/postmote"
+Issues = "https://github.com/monemetrics/postmote/issues"

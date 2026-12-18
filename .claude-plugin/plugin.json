@@ -1,0 +1,33 @@
+{
+  "name": "postmote",
+  "displayName": "postmote",
+  "version": "0.1.6",
+  "description": "Email inboxes for your agent: create an address, wait for the sign-up email, one-time code or magic link, and read it. Connects to your postmote account over MCP (sign in once); the bundled skill also works with no account at all.",
+  "author": {
+    "name": "monemetrics",
+    "email": "yahya@monemetrics.com",
+    "url": "https://postmote.com"
+  },
+  "homepage": "https://postmote.com",
+  "documentationUrl": "https://postmote.com/docs/mcp.md",
+  "supportUrl": "https://github.com/monemetrics/postmote/issues",
+  "privacyPolicyUrl": "https://postmote.com/privacy",
+  "termsOfServiceUrl": "https://postmote.com/terms",
+  "repository": "https://github.com/monemetrics/postmote",
+  "license": "MIT",
+  "keywords": [
+    "email",
+    "inbox",
+    "verification",
+    "otp",
+    "magic-link",
+    "mcp",
+    "agents"
+  ],
+  "mcpServers": {
+    "postmote": {
+      "type": "http",
+      "url": "https://postmote.com/mcp"
+    }
+  }
+}

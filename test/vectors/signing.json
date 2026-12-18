@@ -1,0 +1,55 @@
+{
+  "comment": "Made by test/vectors/make-signing.ts with the TypeScript SDK; the Python SDK must produce the same bytes. Key: RFC 8032 section 7.1, test 1 (public half only).",
+  "pubkey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+  "requests": [
+    {
+      "method": "GET",
+      "url": "https://postmote.com/v1/account",
+      "created": 1797500000,
+      "nonce": "nonce-0-AAAAAAAAAAAAAAAA",
+      "headers": {
+        "signature-input": "sig1=(\"@method\" \"@target-uri\");created=1797500000;nonce=\"nonce-0-AAAAAAAAAAAAAAAA\";keyid=\"ed25519:11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"",
+        "signature": "sig1=:Wo7jiY+bZw/oLaOT11RUJ4ogH+18jcV/x6eEvPhoVqVZpNIGnf4qHN13EKyp4JuQ/hN8lYvTTXCdX7sMwbpsCQ==:"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://postmote.com/v1/inboxes/3f1c0b8e-0000-4000-8000-000000000001/wait?timeout=120&since=2026-12-17T12%3A00%3A00.000Z&from=github.com",
+      "created": 1797500001,
+      "nonce": "nonce-1-AAAAAAAAAAAAAAAA",
+      "headers": {
+        "signature-input": "sig1=(\"@method\" \"@target-uri\");created=1797500001;nonce=\"nonce-1-AAAAAAAAAAAAAAAA\";keyid=\"ed25519:11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"",
+        "signature": "sig1=:0WmYvqQw9hWUYSzmkHxXkAcbXSvG4/prUT9jpsvyscILQZUx8DwoPz5fwOkNhMWCE89UqF0u+dAhJSvIgDVRCw==:"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://postmote.com/v1/inboxes",
+      "body": "{\"local_part\":\"quiet-river\"}",
+      "created": 1797500002,
+      "nonce": "nonce-2-AAAAAAAAAAAAAAAA",
+      "headers": {
+        "content-digest": "sha-256=:3kPRi+goizbUr8eMpOWn7+SMjDFeva4IyxDxa3bemj4=:",
+        "signature-input": "sig1=(\"@method\" \"@target-uri\" \"content-digest\");created=1797500002;nonce=\"nonce-2-AAAAAAAAAAAAAAAA\";keyid=\"ed25519:11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"",
+        "signature": "sig1=:EfQaAHbP/xcGjS/FMapx65FEity0SEyZHDpnV6BJ7T/EJDnpI9BrLSFyRq6fYqjwopnjXRCdw+1B9/9mqhwdAA==:"
+      }
+    },
+    {
+      "method": "DELETE",
+      "url": "https://postmote.com/v1/inboxes/abc",
+      "created": 1797500003,
+      "nonce": "nonce-3-AAAAAAAAAAAAAAAA",
+      "headers": {
+        "signature-input": "sig1=(\"@method\" \"@target-uri\");created=1797500003;nonce=\"nonce-3-AAAAAAAAAAAAAAAA\";keyid=\"ed25519:11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"",
+        "signature": "sig1=:Acyb+Ejk24wTHxyk+v5L1gEWHCIBs+1QjTPyUSF9ph0CjEwYX3pvBkYBnOiyEVJyCJpdIrXxBPWix3OFFU7uCQ==:"
+      }
+    }
+  ],
+  "webhook": {
+    "secret_base64": "cG9zdG1vdGUgdGVzdCB3ZWJob29rIHNlY3JldCEhISE=",
+    "id": "msg_2Lh7example",
+    "timestamp": 1797500000,
+    "body": "{\"type\":\"message.received\",\"data\":{\"id\":\"m1\"}}",
+    "signature": "v1,kfTLGpi6AfcrC2HJL7VU0IrEH8bCmngI1xuptfzF9Yc="
+  }
+}

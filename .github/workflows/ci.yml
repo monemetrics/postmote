@@ -20,3 +20,15 @@ jobs:
       - run: sfw pnpm typecheck
       - run: sfw pnpm test
       - run: sfw pnpm build && node dist/cli/main.js --version
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.9', '3.13']
+    container: python:${{ matrix.python }}-slim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Standard library only: nothing to install. Offline tests (the live one needs a server).
+      - run: cd python && PYTHONPATH=src python -m unittest discover -s tests -v
