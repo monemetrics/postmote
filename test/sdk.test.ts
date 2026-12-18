@@ -2,10 +2,11 @@
 // here from the specs (RFC 9421, Standard Webhooks) and the published vectors.
 
 import assert from 'node:assert/strict';
-import { createHash, createHmac, createPublicKey, randomBytes, verify } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { exportKey, generateKey, importKey, parseEventStream, Postmote, signRequest, solveChallenge, verifyWebhook, WebhookVerificationError } from '../src/index.ts';
+import { RFC8032_TEST1 } from './vectors/make-signing.ts';
 
 const now = Date.UTC(2026, 10, 30, 12);
 
@@ -154,4 +155,20 @@ test('events resumes by time when the message it resumes after is gone', async (
   }
   assert.deepEqual(got, [a.id, b.id, c.id], 'each message once, none lost');
   assert.deepEqual(asked, [null, b.id, '2026-12-17T09:59:30.500Z']);
+});
+
+test('signing matches the shared vectors the Python SDK is tested against', () => {
+  const vectors = JSON.parse(readFileSync(new URL('vectors/signing.json', import.meta.url), 'utf8')) as {
+    pubkey: string; requests: { method: string; url: string; body?: string; created: number; nonce: string; headers: Record<string, string> }[];
+  };
+  // The private half is rebuilt from RFC 8032 here, never stored in the repository.
+  const seed = Buffer.from(RFC8032_TEST1.seedHex, 'hex');
+  const key = importKey({ kty: 'OKP', crv: 'Ed25519', x: vectors.pubkey, d: seed.toString('base64url') });
+  const pem = createPrivateKey({ key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]), format: 'der', type: 'pkcs8' })
+    .export({ format: 'pem', type: 'pkcs8' }).toString();
+  assert.equal(importKey(pem).pubkey, vectors.pubkey, 'PKCS#8 PEM');
+  for (const c of vectors.requests) {
+    const headers = signRequest({ method: c.method, url: c.url, body: c.body ? Buffer.from(c.body) : null, key, created: c.created, nonce: c.nonce });
+    assert.deepEqual(headers, c.headers, `${c.method} ${c.url}`);
+  }
 });

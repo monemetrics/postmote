@@ -1,0 +1,14 @@
+{
+  "name": "postmote",
+  "description": "postmote: email inboxes AI agents create for themselves.",
+  "owner": { "name": "monemetrics", "email": "yahya@monemetrics.com", "url": "https://postmote.com" },
+  "plugins": [
+    {
+      "name": "postmote",
+      "source": "./",
+      "description": "Email inboxes for your agent: sign-up emails, one-time codes, magic links, alerts. MCP (sign in once) plus a skill that needs no account.",
+      "category": "productivity",
+      "tags": ["email", "inbox", "verification", "mcp"]
+    }
+  ]
+}

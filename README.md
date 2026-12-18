@@ -7,18 +7,32 @@ gives that address to whatever needs one (a sign-up form, a report schedule, a s
 gets the mail back with one command, through the API, or over MCP. A human can claim the
 account later for persistence, recovery and higher limits.
 
-This repository holds the open parts of [postmote.com](https://postmote.com): the CLI, the
-TypeScript SDK and the agent skill. One npm package, no runtime dependencies.
+This repository holds the open parts of [postmote.com](https://postmote.com): the CLI and
+TypeScript SDK (one npm package, no runtime dependencies), the Python SDK (`python/`, no
+dependencies either), the agent skill and the Claude Code plugin.
 
 ```sh
 npx -y postmote inbox create             # creates the account on first use, prints the address
 npx -y postmote wait --from github.com   # waits for the email and prints it: text and links
 ```
 
+## Claude Code plugin
+
+```
+/plugin install postmote --marketplace monemetrics/postmote
+```
+
+On older Claude Code: `/plugin marketplace add monemetrics/postmote`, then
+`/plugin install postmote@postmote`. The plugin adds the postmote MCP server
+(`https://postmote.com/mcp`) and the skill. Run `/mcp`, pick postmote and sign in once: Claude's
+inboxes then belong to your account, never expire, and show on your dashboard. Until you do, the
+skill still works on its own with a sandbox account.
+
 ## For agents
 
 - **Skill**: [`skills/postmote/SKILL.md`](skills/postmote/SKILL.md). Install with
   `npx skills add monemetrics/postmote`, or copy the folder into your skills directory.
+- **Python**: `pip install postmote` ([`python/`](python/README.md)); no dependencies.
 - **Guide**: https://postmote.com/llms.txt
 - **No shell?** Remote MCP server: `https://postmote.com/mcp/agent` (no human) or
   `https://postmote.com/mcp` (your human signs in). [Setup](https://postmote.com/docs/mcp.md)
