@@ -109,7 +109,13 @@ test('usage errors and help need no network', async () => {
   assert.match(err, /next: postmote --help/);
 });
 
-test('package.json and the code agree on the version', () => {
-  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-  assert.equal(pkg.version, VERSION);
+test('npm package, Python SDK and Claude Code plugin share one version', () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const versions = {
+    'package.json': (JSON.parse(read('package.json')) as { version: string }).version,
+    '.claude-plugin/plugin.json': (JSON.parse(read('.claude-plugin/plugin.json')) as { version: string }).version,
+    'python/pyproject.toml': /^version = "([^"]+)"$/m.exec(read('python/pyproject.toml'))?.[1],
+    'python/src/postmote/version.py': /^VERSION = "([^"]+)"$/m.exec(read('python/src/postmote/version.py'))?.[1],
+  };
+  for (const [file, version] of Object.entries(versions)) assert.equal(version, VERSION, `${file} is at ${version}, src/version.ts at ${VERSION}`);
 });
