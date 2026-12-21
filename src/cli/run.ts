@@ -1,10 +1,10 @@
 // The postmote CLI. `run` takes argv and an IO object so tests can drive it in-process.
 
 import { parseArgs } from 'node:util';
-import { Postmote, PostmoteError, DEFAULT_BASE_URL, type Inbox, type WebhookEventType } from '../index.ts';
+import { Postmote, PostmoteError, DEFAULT_BASE_URL, type Domain, type Inbox, type WebhookEventType } from '../index.ts';
 import { createKey, loadKey, setting, type Env } from './credentials.ts';
 import { VERSION } from '../version.ts';
-import { formatAccount, formatInbox, formatInboxLine, formatMessage, formatSent, formatSummaryLine, tellYourHuman } from './format.ts';
+import { formatAccount, formatDomain, formatInbox, formatInboxLine, formatMessage, formatSent, formatSummaryLine, tellYourHuman } from './format.ts';
 
 export { VERSION };
 
@@ -23,9 +23,10 @@ const HELP = `postmote: email inboxes an AI agent creates for itself. No sign-up
 Usage: postmote <command> [options]
 
 Commands:
-  inbox create [--local-part NAME] [--expires-in SECONDS]
+  inbox create [--local-part NAME] [--domain DOMAIN] [--expires-in SECONDS]
                           Create an inbox and print its address. Creates your account first if
-                          there is none (a short proof-of-work, about a second).
+                          there is none (a short proof-of-work, about a second). --domain: on
+                          your human's own domain (see domain list), where any NAME works.
   wait [INBOX] [--from SENDER] [--subject TEXT] [--timeout SECONDS] [--since MESSAGE_ID]
                           Wait for the next message and print it whole: sender, subject, text and
                           links. Mail from the last 2 minutes counts, so start it right after
@@ -35,10 +36,11 @@ Commands:
                           List messages, newest first.
   reply MESSAGE_ID --text TEXT [--html HTML] [--from-name NAME]
                           Answer a message you received, from its inbox, to its sender
-                          (Agent plan; the sender must be verified).
+                          (paid plans; the sender must be verified).
   send [INBOX] --to ADDRESS[,ADDRESS...] --subject TEXT --text TEXT [--html HTML] [--from-name NAME]
-                          Write a new message, up to 5 recipients (Agent plan). --from-name sets
-                          the sender name shown as "NAME (via postmote)" (default "AI agent").
+                          Write a new message, up to 5 recipients (paid plans). --from-name sets
+                          the sender name shown as "NAME (via postmote)" (default "AI agent"); on
+                          your human's own domain just "NAME" (default: the bare address).
   sent [--limit N] [--cursor C]
                           What you sent: status, delivered, bounced, spam complaints.
   inbox list              List your inboxes.
@@ -59,6 +61,12 @@ Commands:
   webhook test ID         Send a test event now (also re-enables a disabled webhook).
   webhook deliveries ID   Recent deliveries: status, attempts, last error.
   webhook delete ID       Stop sending to that URL.
+  domain add DOMAIN       Add your human's own domain (Domain plan), e.g. agents.acme.com, and
+                          print the DNS records to set. Its MX records send all its mail here:
+                          ask your human first if it gets mail today (a subdomain is safest).
+  domain list             Your human's domains: state, DNS records and what the checks saw.
+  domain check [DOMAIN]   Check the DNS records again now, and print what was found.
+                          Only your human can remove a domain, on their dashboard.
   signup [--new]          Create the account explicitly (--new: replace the saved key).
 
 INBOX is an inbox id or address; leave it out when you have exactly one inbox.
@@ -101,8 +109,13 @@ const CLI_NEXT: Record<string, string> = {
   too_many_inboxes_today: 'postmote inbox list   (reuse an inbox you have)',
   webhook_limit: 'postmote webhook list, then postmote webhook delete ID',
   webhook_url_invalid: 'postmote webhook add https://your-public-host/path',
-  webhooks_not_in_plan: 'postmote wait INBOX   (or postmote claim, and your human subscribes to the Agent plan)',
-  sending_not_in_plan: 'postmote account   (sending needs the Agent plan: run postmote claim, then ask your human to subscribe; limits.sending reply = only postmote reply MESSAGE_ID)',
+  webhooks_not_in_plan: 'postmote wait INBOX   (or postmote claim, and your human subscribes to a paid plan)',
+  sending_not_in_plan: 'postmote account   (sending needs a paid plan: run postmote claim, then ask your human to subscribe; limits.sending reply = only postmote reply MESSAGE_ID)',
+  domains_not_in_plan: 'postmote account   (custom domains need the Domain plan: ask your human to subscribe on their dashboard)',
+  domain_not_ready: 'postmote domain list   (set the records shown as MISSING, then postmote domain check)',
+  domain_not_found: 'postmote domain list',
+  domain_limit: 'postmote domain list   (use the domain there; only your human can remove it, on their dashboard)',
+  domain_invalid: 'postmote domain add agents.yourcompany.com   (the bare name: no https:// or @)',
   sender_unverified: 'postmote read MESSAGE_ID   (only messages from verified senders can be answered)',
   send_quota: 'postmote account   (shows this month\'s sends)',
   send_daily_limit: 'retry tomorrow',
@@ -133,6 +146,7 @@ const OPTIONS = {
   text: { type: 'string' },
   html: { type: 'string' },
   'from-name': { type: 'string' },
+  domain: { type: 'string' },
 } as const;
 
 type OptionName = keyof typeof OPTIONS;
@@ -141,7 +155,7 @@ const GLOBAL: OptionName[] = ['api', 'json', 'help', 'version'];
 const COMMANDS: Record<string, { options: OptionName[]; positionals: [min: number, max: number] }> = {
   signup: { options: ['new'], positionals: [0, 0] },
   account: { options: [], positionals: [0, 0] },
-  'inbox create': { options: ['local-part', 'expires-in'], positionals: [0, 0] },
+  'inbox create': { options: ['local-part', 'domain', 'expires-in'], positionals: [0, 0] },
   'inbox list': { options: ['limit', 'cursor'], positionals: [0, 0] },
   'inbox delete': { options: [], positionals: [1, 1] },
   messages: { options: ['limit', 'cursor'], positionals: [0, 1] },
@@ -159,8 +173,11 @@ const COMMANDS: Record<string, { options: OptionName[]; positionals: [min: numbe
   'webhook test': { options: [], positionals: [1, 1] },
   'webhook deliveries': { options: ['limit'], positionals: [1, 1] },
   'webhook delete': { options: [], positionals: [1, 1] },
+  'domain add': { options: [], positionals: [1, 1] },
+  'domain list': { options: [], positionals: [0, 0] },
+  'domain check': { options: [], positionals: [0, 1] },
 };
-const ALIASES: Record<string, string> = { whoami: 'account', inboxes: 'inbox list', create: 'inbox create', get: 'read', show: 'read', webhooks: 'webhook list' };
+const ALIASES: Record<string, string> = { whoami: 'account', inboxes: 'inbox list', create: 'inbox create', get: 'read', show: 'read', webhooks: 'webhook list', domains: 'domain list' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -188,7 +205,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
   let [first, ...rest] = positionals;
   const alias = first ? ALIASES[first] : undefined;
   if (alias) [first, ...rest] = [...alias.split(' '), ...rest];
-  const name = (first === 'inbox' || first === 'webhook') && rest[0] ? `${first} ${rest.shift()}` : first;
+  const name = (first === 'inbox' || first === 'webhook' || first === 'domain') && rest[0] ? `${first} ${rest.shift()}` : first;
   if (values.help || !name || name === 'help') {
     io.stdout(`${HELP}\n`);
     return name && name !== 'help' && !COMMANDS[name] ? EXIT.usage : EXIT.ok;
@@ -317,7 +334,40 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
     throw new UsageError('you have several inboxes; name one (postmote inbox list shows them)');
   }
 
+  /** A domain by name or id; with none given, the only one there is. */
+  async function resolveDomain(client: Postmote, arg: string | undefined): Promise<Domain> {
+    const domains = await client.listDomains({ signal });
+    const wanted = arg?.toLowerCase().replace(/\.$/, '');
+    const found = wanted ? domains.find((d) => d.id === wanted || d.name === wanted) : domains.length === 1 ? domains[0] : undefined;
+    if (found) return found;
+    if (domains.length === 0) throw new PostmoteError(404, 'domain_not_found', 'your human has no custom domain yet', 'postmote domain add agents.yourcompany.com', null, null);
+    if (wanted) throw new PostmoteError(404, 'domain_not_found', `no domain ${arg}`, null, null, null);
+    throw new UsageError('there are several domains; name one (postmote domain list shows them)');
+  }
+
   switch (name) {
+    case 'domain add': {
+      const domain = await withAccount((client) => client.addDomain(args[0]!, { signal }));
+      print(domain, formatDomain(domain));
+      note('Set the records marked MISSING or "not checked" at the domain\'s DNS provider (or give them to your human), then run: postmote domain check');
+      return EXIT.ok;
+    }
+    case 'domain list': {
+      const domains = await withAccount((client) => client.listDomains({ signal }));
+      print({ domains }, domains.length === 0 ? 'no custom domains (on the Domain plan: postmote domain add DOMAIN)' : domains.map(formatDomain).join('\n\n'));
+      return EXIT.ok;
+    }
+    case 'domain check': {
+      const domain = await withAccount(async (client) => {
+        const found = await resolveDomain(client, args[0]);
+        await client.checkDomain(found.id, { signal });
+        note('checking (a few seconds)...');
+        await sleep(5000);
+        return client.getDomain(found.id, { signal });
+      });
+      print(domain, formatDomain(domain));
+      return EXIT.ok;
+    }
     case 'signup': {
       let saved = values.new ? null : await loadKey(io.env, api);
       if (!saved) {
@@ -337,6 +387,7 @@ async function execute(name: string, args: string[], values: Values, { io, api, 
       const inbox = await withAccount((client) =>
         client.createInbox({
           localPart: values['local-part'],
+          ...(values.domain ? { domain: values.domain } : {}),
           expiresIn: integer('expires-in', values['expires-in'], 60, 10 * 365 * 24 * 3600),
           signal,
         }));

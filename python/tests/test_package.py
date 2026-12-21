@@ -55,3 +55,27 @@ class EventStreamTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DomainCallsTest(unittest.TestCase):
+    def test_paths_and_bodies(self):
+        calls = []
+
+        class Recording(Postmote):
+            def request(self, method, path, body=None, query=None, **options):
+                calls.append((method, path, body))
+                return {"domains": [{"id": "d1"}]} if path == "/v1/domains" and method == "GET" else {"id": "x"}
+
+        pm = Recording(base_url="https://postmote.test")
+        self.assertEqual(pm.list_domains(), [{"id": "d1"}])
+        pm.add_domain("agents.acme.test")
+        pm.get_domain("a/b")
+        pm.check_domain("d1")
+        pm.create_inbox(local_part="support", domain="agents.acme.test")
+        self.assertEqual(calls, [
+            ("GET", "/v1/domains", None),
+            ("POST", "/v1/domains", {"name": "agents.acme.test"}),
+            ("GET", "/v1/domains/a%2Fb", None),
+            ("POST", "/v1/domains/d1/check", None),
+            ("POST", "/v1/inboxes", {"local_part": "support", "domain": "agents.acme.test"}),
+        ])

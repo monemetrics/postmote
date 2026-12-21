@@ -5,7 +5,7 @@ import { generateKey, type AgentKey } from './keys.ts';
 import { solveChallenge, type Challenge } from './pow.ts';
 import { signRequest } from './signing.ts';
 import { VERSION } from './version.ts';
-import type { Account, Claim, CreatedAccount, Inbox, Key, LinkRequest, LinkRequestStatus, Message, MessageSummary, Page, CreatedWebhook, SendResult, SentMessage, SentMessageDetail, Webhook, WebhookDelivery, WebhookEventType } from './types.ts';
+import type { Account, Claim, CreatedAccount, CreatedWebhook, Domain, Inbox, Key, LinkRequest, LinkRequestStatus, Message, MessageSummary, Page, SendResult, SentMessage, SentMessageDetail, Webhook, WebhookDelivery, WebhookEventType } from './types.ts';
 
 export const DEFAULT_BASE_URL = 'https://postmote.com';
 /** The server holds one wait for at most this long. */
@@ -196,10 +196,14 @@ export class Postmote {
 
   // ── inboxes ───────────────────────────────────────────────────────────────
 
-  /** `localPart`: [a-z0-9][a-z0-9.-]{2,30}, or leave it out for a generated one. */
-  createInbox(options: { localPart?: string; expiresIn?: number; signal?: AbortSignal } = {}): Promise<Inbox> {
+  /**
+   * `localPart`: [a-z0-9][a-z0-9.-]{2,30}, or leave it out for a generated one. On your human's
+   * own `domain` (an active one from listDomains) any name such as "support" works, up to 64.
+   */
+  createInbox(options: { localPart?: string; domain?: string; expiresIn?: number; signal?: AbortSignal } = {}): Promise<Inbox> {
     const body: Record<string, unknown> = {};
     if (options.localPart !== undefined) body.local_part = options.localPart;
+    if (options.domain !== undefined) body.domain = options.domain;
     if (options.expiresIn !== undefined) body.expires_in = options.expiresIn;
     return this.request('POST', '/v1/inboxes', { body, signal: options.signal });
   }
@@ -227,6 +231,31 @@ export class Postmote {
   /** Deletes the inbox and its messages. The address is never given out again. */
   async deleteInbox(id: string, options: { signal?: AbortSignal } = {}): Promise<void> {
     await this.request('DELETE', `/v1/inboxes/${encodeURIComponent(id)}`, { signal: options.signal });
+  }
+
+  // ── custom domains (Domain plan) ──────────────────────────────────────────
+
+  /** Your human's own domains, with the DNS records each needs and what the last check found. */
+  async listDomains(options: { signal?: AbortSignal } = {}): Promise<Domain[]> {
+    return (await this.request<{ domains: Domain[] }>('GET', '/v1/domains', { idempotent: true, signal: options.signal })).domains;
+  }
+
+  getDomain(id: string, options: { signal?: AbortSignal } = {}): Promise<Domain> {
+    return this.request('GET', `/v1/domains/${encodeURIComponent(id)}`, { idempotent: true, signal: options.signal });
+  }
+
+  /**
+   * Adds a domain to your human's account (or returns it, if it is there). Set its `records` in
+   * DNS, then checkDomain. Its MX records send all its mail here: mind `warning`. Only your
+   * human can remove a domain, on their dashboard.
+   */
+  addDomain(name: string, options: { signal?: AbortSignal } = {}): Promise<Domain> {
+    return this.request('POST', '/v1/domains', { body: { name }, signal: options.signal });
+  }
+
+  /** Asks for a fresh DNS check, which runs within a few seconds: read the domain again after. */
+  checkDomain(id: string, options: { signal?: AbortSignal } = {}): Promise<Domain> {
+    return this.request('POST', `/v1/domains/${encodeURIComponent(id)}/check`, { signal: options.signal });
   }
 
   // ── messages ──────────────────────────────────────────────────────────────

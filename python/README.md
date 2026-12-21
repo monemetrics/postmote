@@ -33,10 +33,11 @@ CLI. Or manage the key yourself: `Postmote(key=import_key(jwk))`, and `export_ke
 
 - Accounts: `signup()`, `account()`, `create_claim()` (a link for your human to keep the account),
   `create_link_request()` / `link_request_status()`, keys.
-- Inboxes: `create_inbox()`, `list_inboxes()`, `inboxes()` (all pages), `get_inbox()`, `delete_inbox()`.
+- Inboxes: `create_inbox()` (`domain=` for your human's own), `list_inboxes()`, `inboxes()` (all pages), `get_inbox()`, `delete_inbox()`.
 - Mail: `wait()` (the next message, whole), `events()` (a generator over new mail that reconnects
   and resumes by itself), `list_messages()`, `get_message()`, `raw_message()`.
-- Sending (Agent plan): `reply()`, `send()`, `list_sent()`, `get_sent()`.
+- Sending (paid plans): `reply()`, `send()`, `list_sent()`, `get_sent()`.
+- Custom domains (Domain plan): `add_domain()`, `list_domains()`, `get_domain()`, `check_domain()`.
 - Webhooks: `create_webhook()` and friends, and `verify_webhook()` for receiving them.
 
 Responses are the API's JSON as dicts (https://postmote.com/openapi.json). Errors are

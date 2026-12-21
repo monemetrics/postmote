@@ -9,17 +9,19 @@ export interface Limits {
   /** Sent messages a month (each recipient counts), shared by the human's agents. */
   sends_per_month: number;
   sends_per_day: number;
-  /** none: receive only (sandbox and Free); any: replies and new mail (Agent plan); reply: replies only (no plan uses it now). */
+  /** none: receive only (sandbox and Free); any: replies and new mail (Agent and Domain plans); reply: replies only (no plan uses it now). */
   sending: 'none' | 'reply' | 'any';
-  /** Received mail older than this is deleted; null: no time limit (Agent plan). storage_bytes applies as well. */
+  /** Received mail older than this is deleted; null: no time limit (paid plans). storage_bytes applies as well. */
   retention_hours: number | null;
   /**
    * Stored mail, shared by the human's agents; past it the oldest messages are deleted first.
    * null: no size limit (unclaimed accounts). Absent from servers older than this field.
    */
   storage_bytes?: number | null;
-  /** Webhook endpoints allowed; 0 below the Agent plan. */
+  /** Webhook endpoints allowed; 0 below the paid plans. */
   webhooks: number;
+  /** Custom domains the human may have, shared by their agents; 0 below the Domain plan. Absent from older servers. */
+  domains?: number;
 }
 
 export interface Account {
@@ -48,6 +50,46 @@ export interface CreatedAccount {
   created_at: string;
   expires_at: string | null;
   key: { id: string; scopes: Scope[] };
+}
+
+/** A DNS record to set for a custom domain. */
+export interface DomainRecord {
+  type: 'TXT' | 'MX' | 'CNAME';
+  /** Full name, without a trailing dot. */
+  name: string;
+  value: string;
+  /** MX only. */
+  priority?: number;
+  purpose: 'ownership' | 'receiving' | 'sending' | 'bounces' | 'dmarc';
+  required: boolean;
+  /** Seen in DNS at the last check; null: not checked (yet). */
+  ok: boolean | null;
+}
+
+/** A domain of your human's own (Domain plan), shared by all their agents. */
+export interface Domain {
+  id: string;
+  name: string;
+  /** active: inboxes can be made on it. lapsed: the plan no longer covers it; it receives until ends_at. */
+  status: 'pending' | 'active' | 'lapsed';
+  /** Mail to inboxes on it is accepted. */
+  receiving: boolean;
+  /** Inboxes on it can send (DKIM verified, covered by the plan). Absent from older servers. */
+  sending?: boolean;
+  checks: { ownership: boolean | null; mx: boolean | null; dkim: boolean | null };
+  /** What the last check found wrong, in words. */
+  problem: string | null;
+  records: DomainRecord[];
+  /** Where its mail went when it was added (most preferred first). */
+  mx_found: string[] | null;
+  created_at: string;
+  verified_at: string | null;
+  checked_at: string | null;
+  ends_at: string | null;
+  /** What to do now. */
+  next: string;
+  /** Only when adding it: it already gets mail elsewhere, which pointing its MX here would end. */
+  warning?: string;
 }
 
 export interface Inbox {

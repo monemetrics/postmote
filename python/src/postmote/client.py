@@ -167,15 +167,39 @@ class Postmote:
 
     # ── inboxes ───────────────────────────────────────────────────────────────
 
-    def create_inbox(self, local_part: Optional[str] = None, expires_in: Optional[int] = None) -> Json:
-        """`local_part`: [a-z0-9][a-z0-9.-]{2,30}, or leave it out for a generated one. A sandbox
-        account's first inbox comes with `claim`: give its link and code to your human."""
+    def create_inbox(self, local_part: Optional[str] = None, expires_in: Optional[int] = None,
+                     domain: Optional[str] = None) -> Json:
+        """`local_part`: [a-z0-9][a-z0-9.-]{2,30}, or leave it out for a generated one. On your
+        human's own `domain` (an active one from list_domains) any name such as "support" works,
+        up to 64. A sandbox account's first inbox comes with `claim`: give its link and code to
+        your human."""
         body: Json = {}
         if local_part is not None:
             body["local_part"] = local_part
+        if domain is not None:
+            body["domain"] = domain
         if expires_in is not None:
             body["expires_in"] = expires_in
         return self.request("POST", "/v1/inboxes", body=body)
+
+    # -- custom domains (Domain plan) ---------------------------------------------------------------
+
+    def list_domains(self) -> List[Json]:
+        """Your human's own domains, with the DNS records each needs and what the last check found."""
+        return self.request("GET", "/v1/domains", idempotent=True)["domains"]
+
+    def get_domain(self, domain_id: str) -> Json:
+        return self.request("GET", "/v1/domains/" + _path(domain_id), idempotent=True)
+
+    def add_domain(self, name: str) -> Json:
+        """Adds a domain to your human's account (or returns it, if it is there). Set its `records`
+        in DNS, then check_domain. Its MX records send all its mail here: mind `warning`. Only your
+        human can remove a domain, on their dashboard."""
+        return self.request("POST", "/v1/domains", body={"name": name})
+
+    def check_domain(self, domain_id: str) -> Json:
+        """Asks for a fresh DNS check, which runs within a few seconds: read the domain again after."""
+        return self.request("POST", f"/v1/domains/{_path(domain_id)}/check")
 
     def list_inboxes(self, limit: Optional[int] = None, cursor: Optional[str] = None) -> Page[Json]:
         page = self.request("GET", "/v1/inboxes", query={"limit": limit, "cursor": cursor}, idempotent=True)

@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createKey, loadKey } from '../src/cli/credentials.ts';
-import { formatAccount, formatInbox, htmlLinks, htmlToText } from '../src/cli/format.ts';
+import { formatAccount, formatDomain, formatInbox, htmlLinks, htmlToText } from '../src/cli/format.ts';
+import { exportKey, generateKey } from '../src/keys.ts';
+import type { Domain } from '../src/types.ts';
 import { EXIT, run, VERSION } from '../src/cli/run.ts';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'postmote-cli-'));
@@ -118,4 +120,80 @@ test('npm package, Python SDK and Claude Code plugin share one version', () => {
     'python/src/postmote/version.py': /^VERSION = "([^"]+)"$/m.exec(read('python/src/postmote/version.py'))?.[1],
   };
   for (const [file, version] of Object.entries(versions)) assert.equal(version, VERSION, `${file} is at ${version}, src/version.ts at ${VERSION}`);
+});
+
+const domain = (over: Partial<Domain> = {}): Domain => ({
+  id: '5f0c6a4e-1d2b-4c3a-9e8f-7a6b5c4d3e2f', name: 'agents.acme.test', status: 'pending', receiving: false, sending: false,
+  checks: { ownership: false, mx: null, dkim: null }, problem: 'the TXT record at _postmote.agents.acme.test is missing or different',
+  records: [
+    { type: 'TXT', name: '_postmote.agents.acme.test', value: 'postmote-verify=abc', purpose: 'ownership', required: true, ok: false },
+    { type: 'MX', name: 'agents.acme.test', value: 'mx.postmote.com', priority: 10, purpose: 'receiving', required: true, ok: null },
+    { type: 'TXT', name: '_dmarc.agents.acme.test', value: 'v=DMARC1; p=none', purpose: 'dmarc', required: false, ok: null },
+  ],
+  mx_found: null, created_at: '2026-12-21T10:00:00.000Z', verified_at: null, checked_at: null, ends_at: null,
+  next: 'Set every record marked required at the DNS provider, then POST /v1/domains/:id/check', ...over,
+});
+
+test('a domain prints its state, every record with what was seen, and what to do', () => {
+  const text = formatDomain(domain({ warning: 'agents.acme.test already receives mail at mx.google.test.' }));
+  assert.match(text, /^domain: +agents\.acme\.test$/m);
+  assert.match(text, /state: +pending: not verified yet/);
+  assert.match(text, /^warning: agents\.acme\.test already receives mail/m);
+  assert.match(text, /^problem: the TXT record/m);
+  assert.match(text, /TXT   _postmote\.agents\.acme\.test  postmote-verify=abc\n +ownership: MISSING/);
+  assert.match(text, /MX    agents\.acme\.test  10 mx\.postmote\.com\n +receiving: not checked/);
+  assert.match(text, /DMARC, optional: -/);
+  assert.match(text, /^next: Set every record/m);
+  assert.match(formatDomain(domain({ status: 'active', receiving: true, sending: true })), /state: +active: receives and sends/);
+  assert.match(formatDomain(domain({ status: 'active', receiving: true })), /sends once the DKIM records are found/);
+  assert.match(formatDomain(domain({ status: 'lapsed', ends_at: '2027-01-20T00:00:00.000Z' })), /lapsed: receives until 2027-01-20/);
+});
+
+test('domain commands: add, list, inbox create --domain; usage errors before the network', async () => {
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
+  const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+    const { pathname } = new URL(String(url));
+    const body = init?.body ? JSON.parse(Buffer.from(init.body as Uint8Array).toString()) : undefined;
+    calls.push({ method: init?.method ?? 'GET', path: pathname, body });
+    if (pathname === '/v1/domains' && init?.method === 'POST') return json(domain({ name: body.name }), 201);
+    if (pathname === '/v1/domains') return json({ domains: [domain({ status: 'active', receiving: true, sending: true })] });
+    if (pathname === '/v1/inboxes') return json({ id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b', address: `${body.local_part}@${body.domain}`, created_at: '2026-12-21T10:00:00.000Z', expires_at: null }, 201);
+    return json({ error: 'not_found', message: 'no', next: null, docs: null }, 404);
+  };
+  let out = '';
+  let err = '';
+  const io = {
+    stdout: (c: string | Uint8Array) => { out += String(c); }, stderr: (t: string) => { err += t; },
+    env: { POSTMOTE_KEY: JSON.stringify(exportKey(generateKey())), POSTMOTE_HOME: temp() }, fetch: fetch as typeof globalThis.fetch,
+  };
+  const api = ['--api', 'https://postmote.test'];
+
+  assert.equal(await run(['domain', 'add', 'Agents.Acme.test', ...api], io), EXIT.ok);
+  assert.deepEqual(calls.at(-1), { method: 'POST', path: '/v1/domains', body: { name: 'Agents.Acme.test' } });
+  assert.match(out, /DNS records:/);
+  assert.match(err, /postmote domain check/);
+
+  out = '';
+  assert.equal(await run(['domains', ...api], io), EXIT.ok);
+  assert.match(out, /active: receives and sends/);
+
+  out = '';
+  assert.equal(await run(['inbox', 'create', '--domain', 'agents.acme.test', '--local-part', 'support', ...api], io), EXIT.ok);
+  assert.deepEqual(calls.at(-1)?.body, { local_part: 'support', domain: 'agents.acme.test' });
+  assert.match(out, /support@agents\.acme\.test/);
+
+  const before = calls.length;
+  assert.equal(await run(['domain', 'add', ...api], io), EXIT.usage);
+  assert.equal(await run(['domain', 'list', '--domain', 'x', ...api], io), EXIT.usage);
+  assert.equal(calls.length, before, 'no request for a usage error');
+  assert.match(err, /domain add takes 1 argument/);
+});
+
+test('the account shows the domain limit when the plan has one', () => {
+  const limits = { inboxes: 25, inbound_per_month: 10_000, sends_per_month: 3000, sends_per_day: 300, sending: 'any' as const, retention_hours: null, storage_bytes: 2 ** 31, webhooks: 5 };
+  const account = { id: 'a', state: 'claimed' as const, created_at: 'x', expires_at: null, key: { id: 'k', scopes: [] } };
+  assert.match(formatAccount({ ...account, limits: { ...limits, domains: 1 } }), /^domains: +1 of your human's own/m);
+  assert.doesNotMatch(formatAccount({ ...account, limits: { ...limits, domains: 0 } }), /domains:/);
+  assert.doesNotMatch(formatAccount({ ...account, limits }), /domains:/, 'older servers send no domains');
 });
