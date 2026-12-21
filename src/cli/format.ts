@@ -1,6 +1,6 @@
 // Plain-text output, written for an agent reading a terminal: compact, labelled, no colour.
 
-import type { Account, Claim, CreatedAccount, Inbox, Limits, Message, MessageSummary, SendResult } from '../index.ts';
+import type { Account, Claim, CreatedAccount, Domain, DomainRecord, Inbox, Limits, Message, MessageSummary, SendResult } from '../index.ts';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
@@ -68,6 +68,7 @@ export function formatAccount(account: Account | CreatedAccount): string {
     ['limits', `${account.limits.inboxes} inbox(es), ${account.limits.inbound_per_month} messages/month, ${formatRetention(account.limits)}`],
     ['sending', account.limits.sending === 'none' ? 'receive only'
       : `${account.limits.sending === 'any' ? 'replies and new mail' : 'replies only'}, ${account.limits.sends_per_month}/month, ${account.limits.sends_per_day}/day`],
+    ...(account.limits.domains ? [['domains', `${account.limits.domains} of your human's own (postmote domain list)`] as [string, unknown]] : []),
   ];
   if ('usage' in account) {
     const stored = account.usage.stored_bytes === undefined ? '' : `, ${formatBytes(account.usage.stored_bytes)} stored`;
@@ -75,6 +76,35 @@ export function formatAccount(account: Account | CreatedAccount): string {
   }
   rows.push(['key', `${account.key.id} (${account.key.scopes.join(', ')})`]);
   return fields(rows);
+}
+
+const PURPOSE: Record<DomainRecord['purpose'], string> = {
+  ownership: 'ownership', receiving: 'receiving', sending: 'sending (DKIM)', bounces: 'bounces', dmarc: 'DMARC',
+};
+
+/** A custom domain: its state, the DNS records to set with what the last check saw, and what to do next. */
+export function formatDomain(domain: Domain): string {
+  const state = domain.status === 'lapsed' ? `lapsed: receives until ${domain.ends_at ?? '?'}, does not send`
+    : domain.status === 'pending' ? 'pending: not verified yet'
+    : domain.sending === false ? 'active: receives; sends once the DKIM records are found'
+    : 'active: receives and sends';
+  const seen = (r: DomainRecord) => (r.ok === null ? 'not checked' : r.ok ? 'found' : 'MISSING');
+  const records = domain.records.map((r) =>
+    `  ${r.type.padEnd(5)} ${r.name}  ${r.priority !== undefined ? `${r.priority} ` : ''}${r.value}\n`
+    + `        ${PURPOSE[r.purpose]}${r.required ? '' : ', optional'}: ${r.required ? seen(r) : r.ok === null ? '-' : seen(r)}`);
+  return [
+    fields([['domain', domain.name], ['id', domain.id], ['state', state], ['checked', domain.checked_at ?? 'not yet']]),
+    ...(domain.warning ? [`warning: ${domain.warning}`] : []),
+    ...(domain.problem ? [`problem: ${domain.problem}`] : []),
+    'DNS records:',
+    ...records,
+    `next: ${domain.next}`,
+  ].join('\n');
+}
+
+/** One line per domain, for lists. */
+export function formatDomainLine(domain: Domain): string {
+  return `${domain.id}  ${domain.name}  ${domain.status}${domain.receiving ? ', receiving' : ''}${domain.sending ? ', sending' : ''}${domain.problem ? `  (${domain.problem})` : ''}`;
 }
 
 export function formatSent(sent: SendResult): string {

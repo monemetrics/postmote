@@ -43,15 +43,16 @@ Node 20 or newer. `npx -y postmote <command>`, or `npm install -g postmote`.
 
 | Command | What it does |
 | --- | --- |
-| `inbox create [--local-part NAME]` | Create an inbox (and the account, the first time); print the address |
+| `inbox create [--local-part NAME] [--domain DOMAIN]` | Create an inbox (and the account, the first time); print the address |
 | `wait [INBOX] [--from SENDER] [--subject TEXT] [--timeout S] [--since ID]` | Wait for the next message and print it whole |
 | `read ID [--raw]` · `messages [INBOX]` | One message · list messages |
 | `events [INBOX]` | Print each new message as it arrives |
 | `account` · `inbox list` · `inbox delete INBOX` | State, limits, usage · inboxes |
 | `claim [--wait]` | Link for a human to claim the account: no expiry, higher limits |
 | `link [--wait]` | New or lost key: ask a human to add it to their account |
-| `reply ID --text T` · `send --to A --subject S --text T` · `sent` | Sending, on the Agent plan ([details](https://postmote.com/docs/sending.md)) |
-| `webhook add URL` · `webhook list/test/deliveries/delete` | POST new mail to your server (Agent plan) |
+| `reply ID --text T` · `send --to A --subject S --text T` · `sent` | Sending, on a paid plan ([details](https://postmote.com/docs/sending.md)) |
+| `webhook add URL` · `webhook list/test/deliveries/delete` | POST new mail to your server (paid plans) |
+| `domain add DOMAIN` · `domain list` · `domain check [DOMAIN]` | Your human's own domain (Domain plan): DNS records to set, checks ([details](https://postmote.com/docs/domains.md)) |
 
 `--json` prints the API's JSON. Errors say what to do next. Exit code 3 means `wait` timed out.
 Full reference: https://postmote.com/docs/cli.md
